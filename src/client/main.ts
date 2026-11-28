@@ -1,5 +1,5 @@
-import { SKINS, massToLength } from '../shared/constants.js';
-import type { DeathSummary } from '../shared/protocol.js';
+import { ABILITY_DEFINITIONS, ABILITY_TYPES, SKINS, massToLength } from '../shared/constants.js';
+import type { ActiveAbilities, DeathSummary } from '../shared/protocol.js';
 import { NetworkClient } from './network.js';
 import { GameRenderer } from './renderer.js';
 import { SoundManager } from './sound.js';
@@ -10,6 +10,7 @@ const hud = document.getElementById('hud') as HTMLDivElement;
 const hudLength = document.getElementById('hud-length') as HTMLElement;
 const hudRank = document.getElementById('hud-rank') as HTMLElement;
 const hudKills = document.getElementById('hud-kills') as HTMLElement;
+const abilityHud = document.getElementById('ability-hud') as HTMLDivElement;
 const hudOnline = document.getElementById('hud-online') as HTMLElement;
 const hudPing = document.getElementById('hud-ping') as HTMLElement;
 const hudSound = document.getElementById('hud-sound') as HTMLElement;
@@ -108,6 +109,7 @@ function showGameOver(summary: DeathSummary): void {
   sound.playDeath();
   pointerBoost = false;
   keyBoost = false;
+  abilityHud.innerHTML = '';
   hud.classList.add('hidden');
 
   gameoverReason.textContent =
@@ -135,6 +137,7 @@ const network = new NetworkClient({
     playBtn.disabled = true;
     if (isPlaying) {
       isPlaying = false;
+      abilityHud.innerHTML = '';
       hud.classList.add('hidden');
       if (!lobbyDialog.open && !gameoverDialog.open) {
         lobbyDialog.showModal();
@@ -241,6 +244,47 @@ window.addEventListener('resize', () => {
 // Render & HUD update loop
 let lastHudTick = -1;
 
+function renderAbilityHud(abilities: ActiveAbilities | undefined): void {
+  abilityHud.innerHTML = '';
+  if (!abilities) return;
+
+  for (const type of ABILITY_TYPES) {
+    const remaining = abilities[type];
+    if (!remaining || remaining <= 0) continue;
+
+    const def = ABILITY_DEFINITIONS[type];
+    const pct = Math.max(0, Math.min(100, (remaining / def.duration) * 100));
+
+    const pill = document.createElement('div');
+    pill.className = 'ability-pill';
+    pill.style.setProperty('--ability-color', def.color);
+
+    const header = document.createElement('div');
+    header.className = 'ability-pill-header';
+    pill.title = def.description;
+
+    const name = document.createElement('span');
+    name.className = 'ability-pill-name';
+    name.textContent = def.label;
+
+    const timer = document.createElement('span');
+    timer.className = 'ability-pill-timer';
+    timer.textContent = `${remaining.toFixed(1)}s`;
+
+    const bar = document.createElement('div');
+    bar.className = 'ability-pill-bar';
+
+    const fill = document.createElement('div');
+    fill.className = 'ability-pill-fill';
+    fill.style.width = `${pct}%`;
+
+    header.append(name, timer);
+    bar.appendChild(fill);
+    pill.append(header, bar);
+    abilityHud.appendChild(pill);
+  }
+}
+
 function frame(now: number): void {
   const state = network.getInterpolatedState(now);
   renderer.render(state, now);
@@ -272,6 +316,10 @@ function frame(now: number): void {
       }
       prevSelfMass = selfSnake.mass;
       prevSelfKills = state.selfKills;
+
+      renderAbilityHud(selfSnake.abilities);
+    } else {
+      renderAbilityHud(undefined);
     }
 
     hudOnline.textContent = `${state.playerCount} ${state.playerCount === 1 ? 'player' : 'players'}`;
