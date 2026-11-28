@@ -2,6 +2,7 @@ import { SKINS, massToLength } from '../shared/constants.js';
 import type { DeathSummary } from '../shared/protocol.js';
 import { NetworkClient } from './network.js';
 import { GameRenderer } from './renderer.js';
+import { SoundManager } from './sound.js';
 
 // DOM references
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -11,6 +12,7 @@ const hudRank = document.getElementById('hud-rank') as HTMLElement;
 const hudKills = document.getElementById('hud-kills') as HTMLElement;
 const hudOnline = document.getElementById('hud-online') as HTMLElement;
 const hudPing = document.getElementById('hud-ping') as HTMLElement;
+const hudSound = document.getElementById('hud-sound') as HTMLElement;
 const leaderboardList = document.getElementById('leaderboard-list') as HTMLOListElement;
 
 const lobbyDialog = document.getElementById('lobby-dialog') as HTMLDialogElement;
@@ -84,6 +86,16 @@ let keyBoost = false;
 let lastInputSentAt = 0;
 
 const renderer = new GameRenderer(canvas);
+const sound = new SoundManager();
+
+// Values from the previous server tick, used to detect eating and eliminations
+let prevSelfMass = -1;
+let prevSelfKills = 0;
+
+function updateSoundBadge(): void {
+  hudSound.textContent = sound.isMuted() ? '🔇 Sound off (M)' : '🔊 Sound on (M)';
+}
+updateSoundBadge();
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -93,6 +105,7 @@ function formatDuration(sec: number): string {
 
 function showGameOver(summary: DeathSummary): void {
   isPlaying = false;
+  sound.playDeath();
   pointerBoost = false;
   keyBoost = false;
   hud.classList.add('hidden');
@@ -149,6 +162,9 @@ function startGame(): void {
   if (gameoverDialog.open) gameoverDialog.close();
 
   isPlaying = true;
+  prevSelfMass = -1;
+  prevSelfKills = 0;
+  sound.unlock();
   hud.classList.remove('hidden');
   network.sendJoin(name, selectedSkinId);
 }
@@ -199,6 +215,12 @@ window.addEventListener('blur', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && document.activeElement !== nicknameInput) {
+    sound.unlock();
+    sound.toggleMute();
+    updateSoundBadge();
+    return;
+  }
   if (!isPlaying) return;
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
     e.preventDefault();
@@ -227,6 +249,7 @@ function frame(now: number): void {
     lastInputSentAt = now;
     network.sendInput(targetAngle, pointerBoost || keyBoost);
   }
+  sound.setBoosting(isPlaying && (pointerBoost || keyBoost));
 
   // Update DOM HUD only when a new server tick arrives
   if (state && state.tick !== lastHudTick) {
@@ -240,6 +263,15 @@ function frame(now: number): void {
       hudLength.textContent = String(massToLength(selfSnake.mass));
       hudRank.textContent = `${state.selfRank || '-'} / ${state.totalSnakes}`;
       hudKills.textContent = String(state.selfKills);
+
+      if (prevSelfMass >= 0 && selfSnake.mass > prevSelfMass) {
+        sound.playEat();
+      }
+      if (state.selfKills > prevSelfKills) {
+        sound.playKill();
+      }
+      prevSelfMass = selfSnake.mass;
+      prevSelfKills = state.selfKills;
     }
 
     hudOnline.textContent = `${state.playerCount} ${state.playerCount === 1 ? 'player' : 'players'}`;

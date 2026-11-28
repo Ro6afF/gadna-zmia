@@ -47,6 +47,11 @@ flowchart LR
   - Renders food pellets with sinusoidal pulsing, snakes tail-to-head with glossy highlights and boost auras, directional eyes, personality-colored nameplates, pulsing red arena border, and a circular radar minimap.
 - **Modals & HUD (`index.html`, `src/client/main.ts`, `src/client/style.css`)**:
   - Lobby and game-over overlays use native `<dialog>` elements opened via `showModal()` with `closedby="none"` and a `cancel` listener fallback so `Esc` cannot leave a player stranded without a snake.
+- **Sound (`src/client/sound.ts`)**:
+  - `SoundManager` synthesizes all effects with the Web Audio API (oscillators + gain envelopes); there are no audio assets.
+  - The `AudioContext` is created/resumed on the first user gesture (Play button or `M`) to satisfy browser autoplay rules.
+  - Events are detected purely on the client from snapshots: eating = own `mass` increased since the previous tick (throttled to one pop per `70 ms`), elimination = `selfKills` increased, death = `dead` message, boost hum = local boost input. No protocol changes.
+  - Mute state is toggled with `M` and persisted in `localStorage` (`slither_muted`).
 
 ## Key Invariants
 
