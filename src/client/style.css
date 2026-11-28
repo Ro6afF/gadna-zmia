@@ -252,6 +252,10 @@ body {
   color: var(--accent);
 }
 
+.sound-badge {
+  color: var(--muted);
+}
+
 /* Native <dialog> modals */
 dialog.game-dialog {
   margin: auto;

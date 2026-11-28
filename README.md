@@ -13,6 +13,7 @@ A real-time multiplayer **Slither.io** clone built with **TypeScript**, **Vite**
   - **Aura Mode** (`2.5s`): eliminates any non-shielded, non-aura snake you touch in any way (arena boundary is still lethal).
 - **5 AI bot personalities** (`stupid`, `passive`, `defensive`, `aggressive`, `greedy`) with a 360° proximity radar and color-coded nameplates.
 - **10 neon skins** selectable from an accessible native `<dialog>` lobby modal, plus a live Top 10 leaderboard, circular radar minimap, ping display, and game-over summary.
+- **Procedural sound effects** generated with the Web Audio API (no audio files): a pop when eating, a hum while boosting, a chime on eliminations, and a falling tone on death. Press **M** to mute (remembered between visits).
 
 ## Quick Start
 
@@ -44,6 +45,7 @@ The Node server serves the built `dist/` bundle and WebSocket endpoint on `PORT`
 | :--- | :--- |
 | **Steer** | Move mouse cursor or drag touch point |
 | **Boost** | Hold **Left Click**, **Space**, **W**, **Up Arrow**, or touch |
+| **Mute / unmute sound** | Press **M** |
 
 ## Nameplate Color Legend
 
