@@ -42,7 +42,7 @@ The Node server serves the built `dist/` bundle and WebSocket endpoint on `PORT`
 
 | Action | Input |
 | :--- | :--- |
-| **Steer** | Move mouse cursor or drag touch point |
+| **Steer** | Move mouse cursor, hold **Left / Right Arrow** to turn, or drag touch point |
 | **Boost** | Hold **Left Click**, **Space**, **W**, **Up Arrow**, or touch |
 
 ## Nameplate Color Legend

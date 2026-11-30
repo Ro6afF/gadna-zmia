@@ -1,4 +1,4 @@
-import { ABILITY_DEFINITIONS, ABILITY_TYPES, SKINS, massToLength } from '../shared/constants.js';
+import { ABILITY_DEFINITIONS, ABILITY_TYPES, SKINS, getTurnSpeed, massToLength } from '../shared/constants.js';
 import type { ActiveAbilities, DeathSummary } from '../shared/protocol.js';
 import { NetworkClient } from './network.js';
 import { GameRenderer } from './renderer.js';
@@ -82,6 +82,11 @@ let isPlaying = false;
 let targetAngle = 0;
 let pointerBoost = false;
 let keyBoost = false;
+let turnLeft = false;
+let turnRight = false;
+/** True while the arrow keys were the last device used to steer. */
+let keyboardSteering = false;
+let lastFrameAt = 0;
 let lastInputSentAt = 0;
 
 const renderer = new GameRenderer(canvas);
@@ -92,10 +97,17 @@ function formatDuration(sec: number): string {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-function showGameOver(summary: DeathSummary): void {
-  isPlaying = false;
+function resetInput(): void {
   pointerBoost = false;
   keyBoost = false;
+  turnLeft = false;
+  turnRight = false;
+  keyboardSteering = false;
+}
+
+function showGameOver(summary: DeathSummary): void {
+  isPlaying = false;
+  resetInput();
   abilityHud.innerHTML = '';
   hud.classList.add('hidden');
 
@@ -172,6 +184,9 @@ changeSkinBtn.addEventListener('click', () => {
 
 // Input listeners (mouse, touch, keyboard)
 function updateAngleFromPointer(clientX: number, clientY: number): void {
+  // A held arrow key wins, so nudging the mouse doesn't yank the snake around
+  if (turnLeft || turnRight) return;
+  keyboardSteering = false;
   const dx = clientX - window.innerWidth / 2;
   const dy = clientY - window.innerHeight / 2;
   if (dx * dx + dy * dy > 16) {
@@ -196,24 +211,42 @@ window.addEventListener('pointerup', () => {
   pointerBoost = false;
 });
 
-window.addEventListener('blur', () => {
-  pointerBoost = false;
-  keyBoost = false;
-});
+window.addEventListener('blur', resetInput);
 
 window.addEventListener('keydown', (e) => {
   if (!isPlaying) return;
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
     e.preventDefault();
     keyBoost = true;
+  } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    if (e.code === 'ArrowLeft') turnLeft = true;
+    else turnRight = true;
   }
 });
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
     keyBoost = false;
+  } else if (e.code === 'ArrowLeft') {
+    turnLeft = false;
+  } else if (e.code === 'ArrowRight') {
+    turnRight = false;
   }
 });
+
+/** Rotate the target heading at the snake's own turn rate while an arrow key is held. */
+function updateAngleFromKeys(self: { angle: number; mass: number }, dt: number): void {
+  const turn = Number(turnRight) - Number(turnLeft);
+  if (turn === 0) return;
+  if (!keyboardSteering) {
+    // Taking over from the pointer: start from where the snake is actually heading
+    keyboardSteering = true;
+    targetAngle = self.angle;
+  }
+  const next = targetAngle + turn * getTurnSpeed(self.mass) * dt;
+  targetAngle = Math.atan2(Math.sin(next), Math.cos(next));
+}
 
 window.addEventListener('resize', () => {
   renderer.resize();
@@ -267,6 +300,13 @@ function frame(now: number): void {
   const state = network.getInterpolatedState(now);
   renderer.render(state, now);
 
+  const selfSnake = state?.selfId
+    ? state.snakes.find((s) => s.id === state.selfId)
+    : undefined;
+  const dt = Math.min(0.1, (now - lastFrameAt) / 1000);
+  lastFrameAt = now;
+  if (isPlaying && selfSnake) updateAngleFromKeys(selfSnake, dt);
+
   if (isPlaying && now - lastInputSentAt >= 33) {
     lastInputSentAt = now;
     network.sendInput(targetAngle, pointerBoost || keyBoost);
@@ -275,10 +315,6 @@ function frame(now: number): void {
   // Update DOM HUD only when a new server tick arrives
   if (state && state.tick !== lastHudTick) {
     lastHudTick = state.tick;
-
-    const selfSnake = state.selfId
-      ? state.snakes.find((s) => s.id === state.selfId)
-      : undefined;
 
     if (selfSnake) {
       hudLength.textContent = String(massToLength(selfSnake.mass));

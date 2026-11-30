@@ -29,7 +29,7 @@ Sent by the client up to ~30 times per second while alive.
 }
 ```
 
-- `angle`: Desired heading in radians (`Math.atan2(dy, dx)` from screen center).
+- `angle`: Desired heading in radians (`Math.atan2(dy, dx)` from screen center for mouse/touch, or rotated at `getTurnSpeed(mass)` while `ArrowLeft` / `ArrowRight` is held).
 - `boosting`: `true` while the player holds click, `Space`, `W`, `ArrowUp`, or touch.
 
 ### `ping`

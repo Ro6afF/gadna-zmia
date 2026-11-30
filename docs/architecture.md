@@ -51,6 +51,7 @@ flowchart LR
   - Pre-renders a seamless hexagonal tile onto an offscreen canvas (`CanvasPattern`) for single-call background fills.
   - Dynamically zooms out as player mass increases (`targetZoom` down to `0.58`).
   - Renders food pellets with sinusoidal pulsing, snakes tail-to-head with glossy highlights and boost auras, directional eyes, personality-colored nameplates, pulsing red arena border, and a circular radar minimap.
+- **Input (`src/client/main.ts`)**: Pointer position sets the target heading directly; `ArrowLeft` / `ArrowRight` rotate it every frame at the snake's own `getTurnSpeed(mass)`, so it stays in step with the server turn rate. A held arrow key overrides the pointer; otherwise the last-used device steers.
 - **Modals & HUD (`index.html`, `src/client/main.ts`, `src/client/style.css`)**:
   - Lobby and game-over overlays use native `<dialog>` elements opened via `showModal()` with `closedby="none"` and a `cancel` listener fallback so `Esc` cannot leave a player stranded without a snake.
 
